@@ -1,0 +1,51 @@
+name: Change detection and SHA-256 evidence
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  hash-changed-files:
+    name: Hash changed files
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Create changed-file SHA-256 manifest
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p change-detection-evidence
+          printf 'path\tsha256\n' > change-detection-evidence/changed-files.sha256.tsv
+          git diff --name-only --diff-filter=ACMRT "$BASE_SHA" "$HEAD_SHA" -z |
+            while IFS= read -r -d '' path; do
+              if [[ -f "$path" ]]; then
+                hash="$(sha256sum -- "$path" | awk '{print $1}')"
+                printf '%s\t%s\n' "$path" "$hash" >> change-detection-evidence/changed-files.sha256.tsv
+              fi
+            done
+          {
+            printf 'repository=%s\n' "$GITHUB_REPOSITORY"
+            printf 'pull_request=%s\n' "${{ github.event.pull_request.number }}"
+            printf 'base_sha=%s\n' "$BASE_SHA"
+            printf 'head_sha=%s\n' "$HEAD_SHA"
+            printf 'generated_utc=%s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          } > change-detection-evidence/metadata.txt
+
+      - name: Upload integrity evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: titanium-genre-change-detection-${{ github.event.pull_request.number }}
+          path: change-detection-evidence/
+          if-no-files-found: error
+          retention-days: 90
