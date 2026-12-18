@@ -1,0 +1,7 @@
+# Advisory ownership routing. Enforcement requires separately reviewed branch protection.
+* @adrianaliveappstudio
+
+/.github/ @adrianaliveappstudio
+/IP/ @adrianaliveappstudio
+/governance/ @adrianaliveappstudio
+/azure/ @adrianaliveappstudio
